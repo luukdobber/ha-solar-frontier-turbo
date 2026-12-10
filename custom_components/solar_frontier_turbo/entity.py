@@ -13,34 +13,50 @@ from .parser import DeviceSnapshot
 
 
 def build_device_info(
-    hass: HomeAssistant, serial: str, snapshot: DeviceSnapshot | None, base_url: str
+    hass: HomeAssistant,
+    entry_id: str,
+    serial: str,
+    snapshot: DeviceSnapshot | None,
+    base_url: str,
 ) -> DeviceInfo:
     """Describe the inverter for the device registry.
 
     Without a poll, the fields only the device can report are left out rather than
     set to None, so the registry keeps what an earlier poll already stored.
     """
-    device_info = DeviceInfo(
-        identifiers={(DOMAIN, serial)},
-        manufacturer=MANUFACTURER,
-        serial_number=serial,
-        configuration_url=base_url,
-    )
+    identifiers = {(DOMAIN, serial)}
 
+    # Built in one call: DeviceInfo is a TypedDict before 2026.11 and a dataclass
+    # after, and only constructor keywords work the same on both.
     if snapshot is not None:
         # The device reports no name of its own, only its model in @Name.
         model = snapshot.device.get(ATTR_NAME) or None
-        device_info["model"] = model
-        device_info["name"] = (
-            f"{MANUFACTURER} {model}" if model else DEFAULT_DEVICE_NAME
+        return DeviceInfo(
+            identifiers=identifiers,
+            manufacturer=MANUFACTURER,
+            serial_number=serial,
+            configuration_url=base_url,
+            model=model,
+            name=f"{MANUFACTURER} {model}" if model else DEFAULT_DEVICE_NAME,
+            # HMI APP is the user-facing firmware version.
+            sw_version=snapshot.software_version("HMI", "APP"),
+            hw_version=snapshot.hardware_version("HMI"),
         )
-        # HMI APP is the user-facing firmware version.
-        device_info["sw_version"] = snapshot.software_version("HMI", "APP")
-        device_info["hw_version"] = snapshot.hardware_version("HMI")
-    elif dr.async_get(hass).async_get_device(identifiers={(DOMAIN, serial)}) is None:
-        device_info["name"] = DEFAULT_DEVICE_NAME
 
-    return device_info
+    if dr.async_get(hass).async_get_device_by_identifier((DOMAIN, serial), entry_id):
+        return DeviceInfo(
+            identifiers=identifiers,
+            manufacturer=MANUFACTURER,
+            serial_number=serial,
+            configuration_url=base_url,
+        )
+    return DeviceInfo(
+        identifiers=identifiers,
+        manufacturer=MANUFACTURER,
+        serial_number=serial,
+        configuration_url=base_url,
+        name=DEFAULT_DEVICE_NAME,
+    )
 
 
 class SolarFrontierEntity(CoordinatorEntity[SolarFrontierCoordinator]):

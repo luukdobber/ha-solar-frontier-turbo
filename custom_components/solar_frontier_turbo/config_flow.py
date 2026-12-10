@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -167,7 +171,7 @@ class SolarFrontierTurboConfigFlow(ConfigFlow, domain=DOMAIN):
         return SolarFrontierTurboOptionsFlow()
 
 
-class SolarFrontierTurboOptionsFlow(OptionsFlow):
+class SolarFrontierTurboOptionsFlow(OptionsFlowWithReload):
     """Handle the poll interval options."""
 
     async def async_step_init(

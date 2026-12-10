@@ -6,7 +6,7 @@ from fnmatch import fnmatch
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST
@@ -197,6 +197,26 @@ async def test_reconfigure_updates_the_host(
     assert len(hass.config_entries.async_entries(DOMAIN)) == 1
 
 
+async def test_reconfigure_reloads_a_loaded_entry_once(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The new address is used straight away, with a single reload."""
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        result = await init_integration.start_reconfigure_flow(hass)
+        await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_HOST: "192.168.1.223"}
+        )
+        await hass.async_block_till_done()
+
+    assert reload.call_count == 1
+    assert init_integration.runtime_data.client.host == "192.168.1.223"
+    assert "update listener" not in caplog.text
+
+
 async def test_reconfigure_rejects_a_different_inverter(
     hass: HomeAssistant,
     fake_device: FakeDevice,
@@ -362,6 +382,23 @@ async def test_dhcp_discovery_updates_the_host_of_a_known_inverter(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data[CONF_HOST] == HOST
+
+
+async def test_dhcp_discovery_reloads_a_loaded_entry_once(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A moved inverter is polled at its new address, with a single reload."""
+    with patch.object(
+        hass.config_entries, "async_reload", wraps=hass.config_entries.async_reload
+    ) as reload:
+        await _start_dhcp(hass, "192.0.2.77")
+        await hass.async_block_till_done()
+
+    assert reload.call_count == 1
+    assert init_integration.runtime_data.client.host == "192.0.2.77"
+    assert "update listener" not in caplog.text
 
 
 @pytest.mark.parametrize(

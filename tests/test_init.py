@@ -74,6 +74,7 @@ async def test_restart_while_asleep_loads_with_unavailable_entities(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     fake_device: FakeDevice,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A restart at night must not leave the integration unloaded until dawn."""
     mock_config_entry.add_to_hass(hass)
@@ -99,10 +100,14 @@ async def test_restart_while_asleep_loads_with_unavailable_entities(
     assert device.name == "Solar Frontier Turbo 1P"
     assert device.model == "Turbo 1P"
     assert device.sw_version == "1.45.0"
+    assert "deprecated" not in caplog.text
 
 
 async def test_first_ever_setup_while_asleep_falls_back_to_a_model_less_name(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, fake_device: FakeDevice
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    fake_device: FakeDevice,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """With no poll and no stored device, the model is simply not known yet."""
     fake_device.offline = True
@@ -118,6 +123,7 @@ async def test_first_ever_setup_while_asleep_falls_back_to_a_model_less_name(
     assert device is not None
     assert device.name == "Solar Frontier Turbo"
     assert device.model is None
+    assert "deprecated" not in caplog.text
 
 
 async def test_recovers_at_dawn_without_user_action(
@@ -359,8 +365,9 @@ async def test_options_change_reloads(
     hass: HomeAssistant, init_integration: MockConfigEntry
 ) -> None:
     """Changing the poll interval takes effect without a restart."""
-    hass.config_entries.async_update_entry(
-        init_integration, options={"scan_interval": 60}
+    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"scan_interval": 60}
     )
     await hass.async_block_till_done()
 
