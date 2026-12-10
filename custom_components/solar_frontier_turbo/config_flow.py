@@ -17,7 +17,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
-import voluptuous as vol
+import probatio
 
 from .client import SolarFrontierClient
 from .const import (
@@ -30,9 +30,9 @@ from .const import (
 )
 from .exceptions import SolarFrontierConnectionError, SolarFrontierError
 
-STEP_USER_SCHEMA = vol.Schema(
+STEP_USER_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST): TextSelector(
+        probatio.Required(CONF_HOST): TextSelector(
             TextSelectorConfig(type=TextSelectorType.TEXT, autocomplete="off")
         )
     }
@@ -180,9 +180,9 @@ class SolarFrontierTurboOptionsFlow(OptionsFlow):
             )
 
         options = self.config_entry.options
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(
+                probatio.Required(
                     CONF_SCAN_INTERVAL,
                     default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
                 ): _interval_selector(),
