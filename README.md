@@ -17,17 +17,21 @@ than scraping HTML.
   XML API reports no energy totals.
 - Treats the inverter being unreachable overnight as normal rather than as a fault.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (recommended)
+### Marketplace or HACS (recommended)
 
-1. In HACS, open the three-dot menu → **Custom repositories**.
-2. Add `https://github.com/luukdobber/ha-solar-frontier-turbo` with category
-   **Integration**.
-3. Find **Solar Frontier Turbo** in HACS and download it.
-4. Restart Home Assistant.
-5. Go to **Settings → Devices & services → Add integration** and search for
-   **Solar Frontier Turbo**.
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=luukdobber&repository=ha-solar-frontier-turbo&category=integration)
+
+The button opens this repository in the Marketplace on Home Assistant 2026.11 and
+newer, or in HACS on older versions. Install it from there, then go to
+**Settings → Devices & services → Add integration** and search for
+**Solar Frontier Turbo**.
+
+To add it by hand instead, add `https://github.com/luukdobber/ha-solar-frontier-turbo`
+as a custom repository with type **Integration**: under **Settings → Marketplace**
+on 2026.11 and newer, or through the three-dot menu in HACS before that.
 
 ### Manual
 
@@ -35,8 +39,9 @@ than scraping HTML.
    `config/custom_components/` directory.
 2. Restart Home Assistant.
 3. Add the integration from **Settings → Devices & services**.
+<!-- ha-marketplace:exclude-end -->
 
-### Configuration
+## Configuration
 
 Home Assistant may find the inverter by itself. The device requests a DHCP lease
 every morning when the array wakes it, under a hostname derived from its serial, so
@@ -171,8 +176,8 @@ logger:
 ## Removing the integration
 
 **Settings → Devices & services → Solar Frontier Turbo → three-dot menu → Delete.**
-Entities and the device are removed with it. If you installed via HACS, remove the
-download there too and restart.
+Entities and the device are removed with it. If you installed through the
+Marketplace or HACS, remove it there too and restart.
 
 ## Known limitations
 
