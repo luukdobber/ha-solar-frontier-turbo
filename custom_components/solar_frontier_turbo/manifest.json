@@ -1,6 +1,7 @@
 {
   "domain": "solar_frontier_turbo",
   "name": "Solar Frontier Turbo",
+  "categories": ["energy.solar_batteries"],
   "codeowners": ["@luukdobber"],
   "config_flow": true,
   "dependencies": [],
