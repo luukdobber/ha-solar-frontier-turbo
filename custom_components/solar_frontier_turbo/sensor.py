@@ -46,14 +46,14 @@ class MissingPolicy(StrEnum):
     # The inverter genuinely is not producing, so zero is the truth.
     ZERO_WHEN_IDLE = "zero_when_idle"
     # There is no reading; reporting a number would invent data.
-    UNAVAILABLE = "unavailable"
+    UNKNOWN = "unknown"
 
 
 @dataclass(frozen=True, kw_only=True)
 class MeasurementDescription(SensorEntityDescription):
     """Describes a sensor built from a `<Measurement>` element."""
 
-    missing_policy: MissingPolicy = MissingPolicy.UNAVAILABLE
+    missing_policy: MissingPolicy = MissingPolicy.UNKNOWN
 
 
 MEASUREMENT_DESCRIPTIONS: dict[str, MeasurementDescription] = {
@@ -263,11 +263,6 @@ class SolarFrontierMeasurementSensor(SolarFrontierEntity, SensorEntity):
             return 0.0 if poll.is_producing_state is False else None
         return None
 
-    @property
-    def available(self) -> bool:
-        """Unavailable when the measurement is absent and zero would be a lie."""
-        return super().available and self.native_value is not None
-
 
 class SolarFrontierSensor(SolarFrontierEntity, SensorEntity):
     """A sensor derived from the `/all.xml` poll."""
@@ -292,11 +287,6 @@ class SolarFrontierSensor(SolarFrontierEntity, SensorEntity):
         if (poll := self.poll) is None:
             return None
         return self.entity_description.value_fn(poll)
-
-    @property
-    def available(self) -> bool:
-        """Unavailable rather than unknown when there is no value to report."""
-        return super().available and self.native_value is not None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

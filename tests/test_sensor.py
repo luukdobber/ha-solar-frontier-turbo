@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import re
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.sensor import ATTR_STATE_CLASS, SensorStateClass
@@ -10,6 +11,7 @@ from homeassistant.const import (
     ATTR_DEVICE_CLASS,
     ATTR_UNIT_OF_MEASUREMENT,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
@@ -74,13 +76,28 @@ async def test_operating_state_is_plain_text(
     assert ATTR_DEVICE_CLASS not in state.attributes
 
 
+async def test_missing_operating_state_is_unknown(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_device: FakeDevice,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The device answered, so only the one value is missing."""
+    fake_device.set(
+        "all.xml", fixture("all_active.xml").replace("<State Value='Active'/>", "")
+    )
+    await _advance(hass, freezer)
+
+    assert hass.states.get(f"{PREFIX}operating_state").state == STATE_UNKNOWN
+
+
 async def test_standby_zeroes_power_and_current_only(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     fake_device: FakeDevice,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Missing power means zero; missing temperature means unavailable."""
+    """Missing power means zero; missing temperature means unknown."""
     fake_device.set("all.xml", fixture("all_standby.xml"))
     await _advance(hass, freezer)
 
@@ -90,14 +107,14 @@ async def test_standby_zeroes_power_and_current_only(
     assert hass.states.get(f"{PREFIX}dc_current").state == "0.0"
 
     # 0 degrees C would be a lie.
-    assert hass.states.get(f"{PREFIX}temperature").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{PREFIX}temperature").state == STATE_UNKNOWN
 
     # Still reported at night, so still real values.
     assert float(hass.states.get(f"{PREFIX}ac_voltage").state) == pytest.approx(231.2)
     assert float(hass.states.get(f"{PREFIX}dc_voltage").state) == pytest.approx(205.6)
 
 
-async def test_absent_voltage_is_unavailable_not_zero(
+async def test_absent_voltage_is_unknown_not_zero(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
     fake_device: FakeDevice,
@@ -112,7 +129,7 @@ async def test_absent_voltage_is_unavailable_not_zero(
     )
     await _advance(hass, freezer)
 
-    assert hass.states.get(f"{PREFIX}ac_voltage").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{PREFIX}ac_voltage").state == STATE_UNKNOWN
 
 
 async def test_unknown_state_does_not_zero_power(
@@ -127,7 +144,7 @@ async def test_unknown_state_does_not_zero_power(
     )
     await _advance(hass, freezer)
 
-    assert hass.states.get(f"{PREFIX}ac_power").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{PREFIX}ac_power").state == STATE_UNKNOWN
 
 
 async def test_measurement_set_can_drop_to_one(
@@ -147,7 +164,7 @@ async def test_measurement_set_can_drop_to_one(
     await _advance(hass, freezer)
 
     assert float(hass.states.get(f"{PREFIX}dc_voltage").state) == pytest.approx(22.9)
-    assert hass.states.get(f"{PREFIX}ac_voltage").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{PREFIX}ac_voltage").state == STATE_UNKNOWN
     assert hass.states.get(f"{PREFIX}ac_power").state == "0.0"
 
 
@@ -166,7 +183,7 @@ async def test_measurement_set_can_be_empty(
     fake_device.set("all.xml", body)
     await _advance(hass, freezer)
 
-    assert hass.states.get(f"{PREFIX}dc_voltage").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{PREFIX}dc_voltage").state == STATE_UNKNOWN
     assert hass.states.get(f"{PREFIX}ac_power").state == "0.0"
 
 
@@ -250,6 +267,28 @@ async def test_last_event_sensor(
     assert last.attributes["severity"] == "Warning"
     assert last.attributes["memory"] == "User"
     assert last.attributes["oldest_event_start"] == "2024-05-01T06:07:08"
+
+
+async def test_cleared_event_log_is_unknown_not_unavailable(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    fake_device: FakeDevice,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Clearing the inverter's event memory is an answer, not a failure to reach it."""
+    cleared = re.sub(
+        r"<Events>.*</Events>",
+        "<Events></Events>",
+        fixture("all_active.xml"),
+        flags=re.DOTALL,
+    )
+    fake_device.set("all.xml", cleared)
+
+    await _advance(hass, freezer)
+
+    assert hass.states.get(f"{PREFIX}last_event").state == STATE_UNKNOWN
+    # The rest of the poll is fine, so nothing else may be affected.
+    assert hass.states.get(f"{PREFIX}ac_power").state == "342.0"
 
 
 async def test_unique_ids_are_serial_based(
